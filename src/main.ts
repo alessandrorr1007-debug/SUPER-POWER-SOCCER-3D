@@ -36,13 +36,16 @@ const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,24,18),material(0xffffff,
 const glow=new THREE.PointLight(0xffd45c,0,6);scene.add(glow);
 const velocity=new THREE.Vector3();const keys=new Set<string>(),pressed=new Set<string>();
 let started=false,seconds=180,blue=0,red=0,orb=false,orbClock=8,toastTime=0;
+let orbOwned=false,precisionStep=0,precisionElapsed=0,hyperShot=false;
+const orbMesh=new THREE.Group();const orbCore=new THREE.Mesh(new THREE.IcosahedronGeometry(.42,1),new THREE.MeshStandardMaterial({color:0xffd84a,emissive:0xff9d16,emissiveIntensity:2,metalness:.25,roughness:.2}));const orbHalo=new THREE.Mesh(new THREE.TorusGeometry(.68,.055,8,32),new THREE.MeshBasicMaterial({color:0xffe77a}));orbHalo.rotation.x=Math.PI/2;orbMesh.add(orbCore,orbHalo);orbMesh.visible=false;scene.add(orbMesh);
+const precision=$<HTMLDivElement>('precision');const meterNeedle=$<HTMLDivElement>('meterNeedle');const meterTarget=$<HTMLDivElement>('meterTarget');const meterLabel=$<HTMLDivElement>('meterLabel');
 const toast=$<HTMLDivElement>('toast');
 function announce(t:string,d=1.8){toast.textContent=t;toastTime=d;}
-function resetBall(){ball.position.set(0,.36,0);velocity.set(0,0,0);orb=false;}
-function score(isBlue:boolean){if(isBlue){blue++;$('blueScore').textContent=String(blue);}else{red++;$('redScore').textContent=String(red);}announce(isBlue?'¡GOL AZUL!':'¡GOL ROJO!',2.2);resetBall();}
+function resetBall(){ball.position.set(0,.36,0);velocity.set(0,0,0);hyperShot=false;precisionStep=0;precision.classList.remove('active');orbOwned=false;orbMesh.visible=false;orb=false;}
+function score(isBlue:boolean){const points=isBlue&&hyperShot?2:1;if(isBlue){blue+=points;$('blueScore').textContent=String(blue);}else{red+=points;$('redScore').textContent=String(red);}announce(isBlue?(points===2?'¡¡¡HYPER GOL!!! +2':'¡GOL AZUL!'):'¡GOL ROJO!',2.2);resetBall();}
 function closeEnough(a:Actor,r=1.9){return Math.hypot(ball.position.x-a.group.position.x,ball.position.z-a.group.position.z)<r;}
 function shoot(){if(!started||player.cooldown>0||!closeEnough(player))return;velocity.set(blue<=red?12.5:13.5,5,ball.position.z<0?1:-1);player.cooldown=.5;announce('¡DISPARO!',.7);}
-function power(){if(!started||!orb||player.cooldown>0||!closeEnough(player,2.4))return;velocity.set(16,7,0);player.cooldown=1.2;orb=false;glow.intensity=4;announce('¡HYPER SHOT!',2);}
+function power(){if(!started)return;if(precisionStep===0){if(!orbOwned||!closeEnough(player,2.8)||player.cooldown>0)return;precisionStep=1;precisionElapsed=0;precision.classList.add('active');meterLabel.textContent='¡PULSA EN LA ZONA PERFECTA!';announce('¡CARGA EL HYPER SHOT!',1.5);return;}const target=precisionStep===1?.72:.30;const phase=(precisionElapsed*1.2)%1;const perfect=Math.abs(phase-target)<=.09;if(perfect&&precisionStep===1){precisionStep=2;precisionElapsed=0;meterLabel.textContent='¡PERFECTO! AHORA LA SEGUNDA';announce('¡PRIMER TIEMPO PERFECTO!',1);return;}if(perfect&&precisionStep===2){precisionStep=0;precision.classList.remove('active');orbOwned=false;orbMesh.visible=false;hyperShot=true;player.cooldown=1.4;velocity.set(17,7.5,THREE.MathUtils.clamp(-ball.position.z*.7,-2,2));glow.intensity=5;announce('¡¡¡HYPER SHOT!!!',2.2);return;}precisionStep=0;precision.classList.remove('active');orbOwned=false;orbMesh.visible=false;hyperShot=false;player.cooldown=1;velocity.set(11,4.2,THREE.MathUtils.clamp(-ball.position.z*.5,-1.5,1.5));announce('TIEMPO FALLIDO · DISPARO DÉBIL',1.6);}
 $('play').addEventListener('click',()=>{started=true;$('start').style.display='none';announce('¡QUE COMIENCE EL PARTIDO!',2);resetBall();if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});try{(screen.orientation as any)?.lock?.('landscape')?.catch?.(()=>{});}catch{}});
 window.addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '){e.preventDefault();shoot();}if(e.key.toLowerCase()==='e')power();});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -55,15 +58,17 @@ if(seconds===0){started=false;announce(blue===red?'¡EMPATE!':blue>red?'¡VICTOR
 const x=(has('d','arrowright','right')?1:0)-(has('a','arrowleft','left')?1:0),z=(has('s','arrowdown','down')?1:0)-(has('w','arrowup','up')?1:0);move(player,x,z,dt,has('shift','dash')?7.5:5.2);
 const tx=THREE.MathUtils.clamp(ball.position.x+1,-8.8,8.8),tz=THREE.MathUtils.clamp(ball.position.z,-4,4),dx=tx-rival.group.position.x,dz=tz-rival.group.position.z,dist=Math.hypot(dx,dz);if(dist>.1)move(rival,dx/dist,dz/dist,dt,4.2);
 player.cooldown=Math.max(0,player.cooldown-dt);rival.cooldown=Math.max(0,rival.cooldown-dt);
-velocity.y-=15*dt;ball.position.addScaledVector(velocity,dt);velocity.multiplyScalar(Math.pow(.992,dt*60));
+if(precisionStep>0){ball.position.set(player.group.position.x+.82,.38,player.group.position.z);velocity.set(0,0,0);}else{velocity.y-=15*dt;ball.position.addScaledVector(velocity,dt);velocity.multiplyScalar(Math.pow(.992,dt*60));}
 if(ball.position.y<.35){ball.position.y=.35;if(velocity.y<0)velocity.y*=-.58;velocity.x*=.96;velocity.z*=.93;}
 if(Math.abs(ball.position.z)>5.05){ball.position.z=Math.sign(ball.position.z)*5.05;velocity.z*=-.7;}
 if(ball.position.x>10.2){if(Math.abs(ball.position.z)<1.5&&ball.position.y<2.2)score(true);else{ball.position.x=10.2;velocity.x*=-.75;}}
 if(ball.position.x< -10.2){if(Math.abs(ball.position.z)<1.5&&ball.position.y<2.2)score(false);else{ball.position.x=-10.2;velocity.x*=-.75;}}
 for(const [a,isBlue] of [[player,true],[rival,false]] as [Actor,boolean][]){const dx=ball.position.x-a.group.position.x,dz=ball.position.z-a.group.position.z,d=Math.hypot(dx,dz);if(d<.9&&ball.position.y<1.7){const inv=1/Math.max(d,.01);ball.position.x=a.group.position.x+dx*inv*.92;ball.position.z=a.group.position.z+dz*inv*.92;if(velocity.length()<3)velocity.add(new THREE.Vector3(dx*inv*2,1.3,dz*inv*2));if(!isBlue&&a.cooldown<=0){velocity.set(-11,4,0);a.cooldown=1.1;}}}
 if(dist<1.05&&rival.cooldown<=0&&ball.position.x>0){velocity.set(-12,4.5,0);rival.cooldown=1.1;}
-orbClock+=dt;if(!orb&&orbClock>13){orb=true;orbClock=0;announce('¡APARECIÓ EL ORBE DE PODER!',2.1);}
-if(orb&&Math.hypot(player.group.position.x,player.group.position.z)<1){orb=false;announce('¡ORBE CONSEGUIDO! ACÉRCATE AL BALÓN Y USA PODER',3);}
+orbClock+=dt;if(!orb&&!orbOwned&&orbClock>13){orb=true;orbClock=0;orbMesh.position.set((Math.random()-.5)*13,.95,(Math.random()-.5)*6);orbMesh.visible=true;announce('¡APARECIÓ EL ORBE DE PODER!',2.1);}
+if(orb&&Math.hypot(player.group.position.x-orbMesh.position.x,player.group.position.z-orbMesh.position.z)<1.15){orb=false;orbOwned=true;orbMesh.visible=false;announce('¡ORBE CONSEGUIDO! ACÉRCATE AL BALÓN Y USA PODER',2.5);}
+if(orb){orbMesh.rotation.y+=dt*1.8;orbMesh.position.y=.95+Math.sin(performance.now()*.003)*.14;}
+if(precisionStep>0){precisionElapsed+=dt;const phase=(precisionElapsed*1.2)%1;meterNeedle.style.left=(phase*100)+'%';meterTarget.style.left=((precisionStep===1?.72:.30)*100)+'%';}
 glow.position.copy(ball.position);glow.intensity=orb?2.2:Math.max(0,glow.intensity-dt*3);ball.rotation.x+=dt*4;ball.rotation.z+=dt*5;
 if(toastTime>0){toastTime-=dt;if(toastTime<=0)toast.textContent='';}}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.033);update(dt);camera.position.x+=(ball.position.x*.1-camera.position.x)*dt*1.5;camera.lookAt(camera.position.x*.35,1.2,0);renderer.render(scene,camera);}frame();
