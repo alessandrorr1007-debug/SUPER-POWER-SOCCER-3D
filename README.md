@@ -3,7 +3,7 @@
 Prototipo web de fútbol arcade 3D para celulares en horizontal.
 
 ## Estado
-Prototipo local contra IA. Incluye cancha 3D, dos futbolistas provisionales, balón arcade, marcador, cronómetro, controles táctiles/teclado y orbe de poder con disparo especial básico.
+Prototipo local contra IA. Incluye cancha 3D, dos futbolistas provisionales, balón arcade, marcador, cronómetro, controles táctiles/teclado, orbe visible y Hyper Shot con medidor de dos pulsaciones y gol doble al convertir.
 
 ## Requisitos
 Node.js 20.19+ o 22.12+ y npm.
